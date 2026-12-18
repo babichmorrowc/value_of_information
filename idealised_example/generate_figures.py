@@ -101,7 +101,7 @@ plt.tight_layout()
 plt.savefig(config.FIGURES_DIR / "Ye_distribution_histograms.png")
 plt.show()
 
-# For location 3, split up the plot by levels of warming value
+# Investigation into why there is a bimodal distribution in location 3:
 location_index = 1460
 samples_for_location = {
     "X_e": {key: samples['X_e'][key] for key in config.X_E_LABELS},
@@ -110,13 +110,37 @@ samples_for_location = {
     "n_samples": samples["n_samples"],
 }
 samples_for_location = EpistemicSamples(**samples_for_location)
+
+# For location 3, split up the plot by SSPs
+# with the same x-axis limits for all SSP subplots
+fig = plt.figure(figsize=(15, 5))
+for i, ssp in enumerate(config.SSP_OPTS):
+    ax = fig.add_subplot(2, 3, i + 1)
+    for d in range(config.N_DECISIONS):
+        ax.hist(samples_for_location.Y_e[samples_for_location.X_e['SSP'] == ssp, d], bins=30, color = cols(d), alpha=0.5, label=config.DECISION_LABELS[d])
+        ax.axvline(samples_for_location.Y_e[samples_for_location.X_e['SSP'] == ssp, d].mean(), linestyle="--", color=cols(d))
+        ax.set_title(f"{ssp} SSP")
+    ax.set_xlim(samples_for_location.Y_e.min(), samples_for_location.Y_e.max())
+plt.show()
+
+# Specifically for SSP5, determine what drives the bimodal distribution
+# Split by levels of warming value
+samples_for_location_ssp5 = {
+    "X_e": {key: samples['X_e'][key][samples['X_e']['SSP'] == '5'] for key in config.X_E_LABELS},
+    "Y_e": samples['Y_e_all'][location_index][samples['X_e']['SSP'] == '5'],
+    "location_index": location_index,
+    "n_samples": samples["n_samples"],
+}
+samples_for_location_ssp5 = EpistemicSamples(**samples_for_location_ssp5)
+
 fig = plt.figure(figsize=(15, 5))
 for i, wl in enumerate(config.WARMING_OPTS):
     ax = fig.add_subplot(2,1,i+1)
     for d in range(config.N_DECISIONS):
-        ax.hist(samples_for_location.Y_e[samples_for_location.X_e['Warming level'] == wl, d], bins=30, color = cols(d), alpha=0.5, label=config.DECISION_LABELS[d])
-        ax.axvline(samples_for_location.Y_e[samples_for_location.X_e['Warming level'] == wl, d].mean(), linestyle="--", color=cols(d))
+        ax.hist(samples_for_location_ssp5.Y_e[samples_for_location_ssp5.X_e['Warming level'] == wl, d], bins=30, color = cols(d), alpha=0.5, label=config.DECISION_LABELS[d])
+        ax.axvline(samples_for_location_ssp5.Y_e[samples_for_location_ssp5.X_e['Warming level'] == wl, d].mean(), linestyle="--", color=cols(d))
         ax.set_title(f"{wl} warming level")
+    ax.set_xlim(samples_for_location_ssp5.Y_e.min(), samples_for_location_ssp5.Y_e.max())
 plt.show()
 
 # For location 3, split up the plot by levels of vuln2
@@ -477,22 +501,22 @@ plt.show()
 cache_path = config.FIGURES_DIR / "voi_bootstrap_results.pkl"
 
 # ---- Compute once (slow: bootstrap) ----
-results = []
-for location_index in config.LOCATION_INDICES:
-    s = EpistemicSamples(
-        X_e={key: samples["X_e"][key] for key in config.X_E_LABELS},
-        Y_e=samples["Y_e_all"][location_index],
-        location_index=location_index,
-        n_samples=samples["n_samples"],
-    )
-    results.append(compute_all_evppi(s, bootstrap=True))   # list of dicts, one per input
+# results = []
+# for location_index in config.LOCATION_INDICES:
+#     s = EpistemicSamples(
+#         X_e={key: samples["X_e"][key] for key in config.X_E_LABELS},
+#         Y_e=samples["Y_e_all"][location_index],
+#         location_index=location_index,
+#         n_samples=samples["n_samples"],
+#     )
+#     results.append(compute_all_evppi(s, bootstrap=True))   # list of dicts, one per input
 
-with open(cache_path, "wb") as f:
-    pickle.dump(results, f)
+# with open(cache_path, "wb") as f:
+#     pickle.dump(results, f)
 
 # To re-plot later without recomputing:
-# with open(cache_path, "rb") as f:
-#     results = pickle.load(f)
+with open(cache_path, "rb") as f:
+    results = pickle.load(f)
 
 # Plots
 def yerr(vals, lo, hi):
